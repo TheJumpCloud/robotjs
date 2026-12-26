@@ -104,6 +104,23 @@ void updateScreenMetrics()
 		vscreenMinY = GetSystemMetrics(SM_YVIRTUALSCREEN);
 	#endif
 }
+
+#if defined(USE_X11)
+/**
+ * Whether the X server is Xwayland, which advertises an XWAYLAND extension.
+ */
+static bool isXwayland(Display *display)
+{
+	static int cached = -1;
+	int opcode, event, error;
+
+	if (cached < 0) {
+		cached = XQueryExtension(display, "XWAYLAND", &opcode, &event, &error) ? 1 : 0;
+	}
+	return cached == 1;
+}
+#endif
+
 /**
  * Move the mouse to a specific point.
  * @param point The coordinates to move the mouse to (x, y).
@@ -121,8 +138,14 @@ void moveMouse(MMSignedPoint point)
 	CFRelease(move);
 #elif defined(USE_X11)
 	Display *display = XGetMainDisplay();
-	XWarpPointer(display, None, DefaultRootWindow(display),
-	             0, 0, 0, 0, point.x, point.y);
+	if (isXwayland(display)) {
+		/* Xwayland forwards XTest events to the Wayland compositor, but not
+		 * XWarpPointer, which leaves the real cursor where it was. */
+		XTestFakeMotionEvent(display, -1, point.x, point.y, CurrentTime);
+	} else {
+		XWarpPointer(display, None, DefaultRootWindow(display),
+		             0, 0, 0, 0, point.x, point.y);
+	}
 	XSync(display, false);
 #elif defined(IS_WINDOWS)
 
