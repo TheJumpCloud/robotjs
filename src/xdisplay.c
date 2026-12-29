@@ -7,6 +7,7 @@ static Display *mainDisplay = NULL;
 static int registered = 0;
 static char *displayName = ":0.0";
 static int hasDisplayNameChanged = 0;
+static int mainDisplayIsXwayland = -1;
 
 Display *XGetMainDisplay(void)
 {
@@ -42,6 +43,21 @@ void XCloseMainDisplay(void)
 		XCloseDisplay(mainDisplay);
 		mainDisplay = NULL;
 	}
+	mainDisplayIsXwayland = -1;
+}
+
+int XIsMainDisplayXwayland(void)
+{
+	int opcode, event, error;
+
+	if (mainDisplay == NULL) {
+		return 0;
+	}
+	if (mainDisplayIsXwayland < 0) {
+		mainDisplayIsXwayland =
+			XQueryExtension(mainDisplay, "XWAYLAND", &opcode, &event, &error) ? 1 : 0;
+	}
+	return mainDisplayIsXwayland == 1;
 }
 
 char *getXDisplay(void)

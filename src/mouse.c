@@ -104,6 +104,7 @@ void updateScreenMetrics()
 		vscreenMinY = GetSystemMetrics(SM_YVIRTUALSCREEN);
 	#endif
 }
+
 /**
  * Move the mouse to a specific point.
  * @param point The coordinates to move the mouse to (x, y).
@@ -121,8 +122,17 @@ void moveMouse(MMSignedPoint point)
 	CFRelease(move);
 #elif defined(USE_X11)
 	Display *display = XGetMainDisplay();
-	XWarpPointer(display, None, DefaultRootWindow(display),
-	             0, 0, 0, 0, point.x, point.y);
+	if (display == NULL) {
+		return;
+	}
+	if (XIsMainDisplayXwayland()) {
+		/* Xwayland forwards XTest events to the Wayland compositor, but not
+		 * XWarpPointer, which leaves the real cursor where it was. */
+		XTestFakeMotionEvent(display, -1, point.x, point.y, CurrentTime);
+	} else {
+		XWarpPointer(display, None, DefaultRootWindow(display),
+		             0, 0, 0, 0, point.x, point.y);
+	}
 	XSync(display, false);
 #elif defined(IS_WINDOWS)
 
