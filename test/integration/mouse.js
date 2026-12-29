@@ -45,7 +45,7 @@ describe('Integration/Mouse', () => {
 		target = null;
 	});
 
-	it('moves and clicks on Xwayland after switching from X11', done => {
+	it('moves and clicks on Xwayland after switching from X11, then back', done => {
 		if (os.platform() !== 'linux' || !x11Display || !xwaylandDisplay) {
 			return pending('set ROBOTJS_X11_DISPLAY and ROBOTJS_XWAYLAND_DISPLAY');
 		}
@@ -76,6 +76,20 @@ describe('Integration/Mouse', () => {
 				robot.moveMouse(textarea.x, textarea.y);
 				robot.mouseClick();
 			} else {
+				// setXDisplayName only records the name. The next call
+				// reopens that display. Moving on X11 must not drag the
+				// Xwayland pointer with it.
+				var xwaylandX = textarea.x;
+				var xwaylandY = textarea.y;
+				robot.setXDisplayName(x11Display);
+				robot.moveMouse(1, 1);
+				var x11Pos = robot.getMousePos();
+				expect(x11Pos.x).toEqual(1);
+				expect(x11Pos.y).toEqual(1);
+				robot.setXDisplayName(xwaylandDisplay);
+				var still = robot.getMousePos();
+				expect(still.x).toEqual(xwaylandX);
+				expect(still.y).toEqual(xwaylandY);
 				done();
 			}
 		});
