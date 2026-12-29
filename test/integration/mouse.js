@@ -2,10 +2,30 @@
 var robot = require('../..');
 var targetpractice = require('targetpractice/index.js');
 var os = require('os');
+var spawnSync = require('child_process').spawnSync;
+// For the X11 -> Xwayland integration case, set both display vars and run
+// this suite with DISPLAY set to ROBOTJS_XWAYLAND_DISPLAY.
+var x11Display = process.env.ROBOTJS_X11_DISPLAY;
+var xwaylandDisplay = process.env.ROBOTJS_XWAYLAND_DISPLAY;
 
 robot.setMouseDelay(100);
 
-var target, elements;
+var target, elements, displayToRestore;
+
+function xdpyinfo(display)
+{
+	return spawnSync('xdpyinfo', ['-display', display], { encoding: 'utf8' });
+}
+
+function displayOpens(display)
+{
+	return xdpyinfo(display).status === 0;
+}
+
+function displayIsXwayland(display)
+{
+	return /XWAYLAND/i.test(xdpyinfo(display).stdout || '');
+}
 
 describe('Integration/Mouse', () => {
 	beforeEach(done => {
@@ -17,8 +37,52 @@ describe('Integration/Mouse', () => {
 	});
 
 	afterEach(() => {
+		if (displayToRestore) {
+			robot.setXDisplayName(displayToRestore);
+			displayToRestore = null;
+		}
 		targetpractice.stop();
 		target = null;
+	});
+
+	it('moves and clicks on Xwayland after switching from X11', done => {
+		if (os.platform() !== 'linux' || !x11Display || !xwaylandDisplay) {
+			return pending('set ROBOTJS_X11_DISPLAY and ROBOTJS_XWAYLAND_DISPLAY');
+		}
+		if (process.env.DISPLAY !== xwaylandDisplay || x11Display === xwaylandDisplay) {
+			return pending('DISPLAY must equal ROBOTJS_XWAYLAND_DISPLAY, and the two display names must differ');
+		}
+		if (!displayOpens(x11Display) || !displayOpens(xwaylandDisplay)) {
+			return pending('xdpyinfo must be installed and both display names must be reachable');
+		}
+		if (displayIsXwayland(x11Display) || !displayIsXwayland(xwaylandDisplay)) {
+			return pending('ROBOTJS_X11_DISPLAY must be native X11; ROBOTJS_XWAYLAND_DISPLAY must advertise XWAYLAND');
+		}
+
+		displayToRestore = robot.getXDisplayName();
+		var button = elements.button_1;
+		var textarea = elements.textarea_1;
+		var clicks = 0;
+
+		// Poison the Xwayland cache while connected to native X11 so a stale
+		// cache would keep using XWarpPointer after the switch below.
+		robot.setXDisplayName(x11Display);
+		robot.moveMouse(button.x, button.y);
+
+		target.on('click', event => {
+			clicks += 1;
+			expect(event.id).toEqual(clicks === 1 ? 'button_1' : 'textarea_1');
+			if (clicks === 1) {
+				robot.moveMouse(textarea.x, textarea.y);
+				robot.mouseClick();
+			} else {
+				done();
+			}
+		});
+
+		robot.setXDisplayName(xwaylandDisplay);
+		robot.moveMouse(button.x, button.y);
+		robot.mouseClick();
 	});
 
 	it('clicks', done => {

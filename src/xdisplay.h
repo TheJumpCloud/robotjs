@@ -14,6 +14,9 @@ Display *XGetMainDisplay(void);
 /* Closes the main display if it is open, or does nothing if not. */
 void XCloseMainDisplay(void);
 
+/* Returns whether the current main display is Xwayland. */
+int XIsMainDisplayXwayland(void);
+
 #ifdef __cplusplus
 extern "C"
 {
