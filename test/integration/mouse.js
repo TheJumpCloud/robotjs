@@ -1,6 +1,13 @@
 /* jshint esversion: 6 */
 var robot = require('../..');
-var targetpractice = require('targetpractice/index.js');
+var targetpractice = null;
+try {
+	targetpractice = require('targetpractice/index.js');
+} catch (err) {
+	if (err.code !== 'MODULE_NOT_FOUND') {
+		throw err;
+	}
+}
 var os = require('os');
 var spawnSync = require('child_process').spawnSync;
 // For the X11 -> Xwayland integration case, set both display vars and run
@@ -29,6 +36,10 @@ function displayIsXwayland(display)
 
 describe('Integration/Mouse', () => {
 	beforeEach(done => {
+		if (!targetpractice) {
+			pending('npm install --no-save targetpractice@0.0.7');
+			return;
+		}
 		target = targetpractice.start();
 		target.once('elements', message => {
 			elements = message;
@@ -41,7 +52,9 @@ describe('Integration/Mouse', () => {
 			robot.setXDisplayName(displayToRestore);
 			displayToRestore = null;
 		}
-		targetpractice.stop();
+		if (targetpractice) {
+			targetpractice.stop();
+		}
 		target = null;
 	});
 
